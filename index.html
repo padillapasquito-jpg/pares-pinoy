@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pares Pinoy</title>
+<meta name="description" content="A Filipino-themed memory card game. Flip cards, match the pairs, and learn Tagalog words along the way.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=DM+Sans:wght@400;500;700&display=swap">
+<style>
+/* Layout: one centred column. Title and stats on top, board in the middle, rules below.
+   Palette: paper white, navy ink, jeepney red and sun yellow (from the Philippine flag). */
+:root {
+  --bg: #f4f3ee;
+  --surface: #ffffff;
+  --ink: #14213d;
+  --muted: #5b6478;
+  --line: #d9d8cf;
+  --accent: #c8281e;
+  --accent-ink: #ffffff;
+  --sun: #f2b01e;
+  --ok: #17794f;
+  --ok-bg: #dff3e8;
+  --card-back: #14213d;
+  --card-back-dot: #2b3b66;
+  --font-display: "Bricolage Grotesque", "Trebuchet MS", system-ui, sans-serif;
+  --font-body: "DM Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11141c; --surface: #1b1f2b; --ink: #eeece4; --muted: #9ba2b5; --line: #323849;
+    --accent: #ff6a5a; --accent-ink: #1a0c0a; --sun: #f5c04a; --ok: #5dd39e; --ok-bg: #173a2c;
+    --card-back: #2a3350; --card-back-dot: #3d4a73;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11141c; --surface: #1b1f2b; --ink: #eeece4; --muted: #9ba2b5; --line: #323849;
+  --accent: #ff6a5a; --accent-ink: #1a0c0a; --sun: #f5c04a; --ok: #5dd39e; --ok-bg: #173a2c;
+  --card-back: #2a3350; --card-back-dot: #3d4a73;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.55;
+  padding-block: 28px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 760px; margin-inline: auto; display: flex; flex-direction: column; gap: 28px; }
+
+header { display: flex; flex-direction: column; gap: 10px; }
+.kicker {
+  font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--accent);
+  display: flex; align-items: center; gap: 10px;
+}
+.kicker::before { content: ""; width: 28px; height: 4px; background: var(--sun); border-radius: 2px; }
+h1 {
+  font-family: var(--font-display); font-weight: 800; font-size: clamp(2.4rem, 9vw, 4rem);
+  line-height: 1; letter-spacing: -0.02em; margin: 0; text-wrap: balance;
+}
+.lede { margin: 0; color: var(--muted); max-width: 56ch; }
+
+.controls { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; }
+.levels { display: inline-flex; border: 2px solid var(--ink); border-radius: 10px; overflow: hidden; }
+.levels button {
+  font: inherit; font-weight: 700; font-size: 14px; padding: 9px 16px; border: 0; background: transparent; color: var(--ink);
+  cursor: pointer;
+}
+.levels button + button { border-left: 2px solid var(--ink); }
+.levels button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.levels button:hover:not([aria-pressed="true"]) { background: var(--line); }
+.restart {
+  font: inherit; font-weight: 700; font-size: 14px; padding: 10px 18px; border-radius: 10px; border: 0; cursor: pointer;
+  background: var(--accent); color: var(--accent-ink);
+}
+.restart:hover { filter: brightness(1.08); }
+button:focus-visible, .card:focus-visible { outline: 3px solid var(--sun); outline-offset: 3px; }
+
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-block: 2px solid var(--ink); }
+.stat { padding: 12px 4px 12px 0; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.stat + .stat { padding-left: 16px; border-left: 1px solid var(--line); }
+.stat dt { font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.stat dd { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: 1.7rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.stat dd small { font-family: var(--font-body); font-size: .8rem; font-weight: 500; color: var(--muted); }
+
+.board { display: grid; gap: clamp(6px, 1.8vw, 12px); grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); }
+.card { position: relative; aspect-ratio: 4 / 5; padding: 0; border: 0; background: none; cursor: pointer; perspective: 800px; font: inherit; color: inherit; }
+.inner { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .4s cubic-bezier(.3,.7,.3,1); }
+.card.flipped .inner, .card.matched .inner { transform: rotateY(180deg); }
+.face {
+  position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+}
+.back {
+  background-color: var(--card-back);
+  background-image: radial-gradient(var(--card-back-dot) 22%, transparent 24%);
+  background-size: 14px 14px;
+  border: 2px solid var(--ink);
+}
+.card:hover:not(.flipped):not(.matched) .back { border-color: var(--accent); }
+.front { transform: rotateY(180deg); background: var(--surface); border: 2px solid var(--ink); }
+.front .emoji { font-size: clamp(1.6rem, 7.5vw, 2.8rem); line-height: 1; }
+.front .word { font-size: clamp(.62rem, 2.2vw, .82rem); font-weight: 700; letter-spacing: .04em; color: var(--muted); }
+.card.matched .front { background: var(--ok-bg); border-color: var(--ok); }
+.card.matched .word { color: var(--ok); }
+.card.miss .front { border-color: var(--accent); }
+.board.hard .front .emoji { font-size: clamp(1.3rem, 5.6vw, 2.3rem); }
+
+.result {
+  border: 2px solid var(--ok); background: var(--ok-bg); border-radius: 14px; padding: 18px 20px;
+  display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between;
+}
+.result h2 { font-family: var(--font-display); font-size: 1.5rem; margin: 0; }
+.result p { margin: 2px 0 0; }
+
+.info { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 28px; }
+.info h2 { font-family: var(--font-display); font-size: 1.25rem; margin: 0 0 8px; }
+.info ol, .info ul { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 6px; }
+.info li { min-width: 0; }
+footer { color: var(--muted); font-size: 14px; border-top: 1px solid var(--line); padding-top: 16px; }
+
+@media (max-width: 420px) {
+  .controls { gap: 12px; }
+  .levels button { padding: 9px 12px; }
+  .stat dd { font-size: 1.4rem; }
+  .stat + .stat { padding-left: 10px; }
+}
+@media (prefers-reduced-motion: reduce) { .inner { transition: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="kicker">Memory game</div>
+    <h1>Pares Pinoy</h1>
+    <p class="lede">Flip two cards at a time and find the matching pairs. Every card shows a Filipino food, animal or place with its Tagalog word.</p>
+  </header>
+
+  <section class="controls" aria-label="Game controls">
+    <div class="levels" role="group" aria-label="Difficulty">
+      <button type="button" data-level="easy" aria-pressed="true">Easy</button>
+      <button type="button" data-level="medium" aria-pressed="false">Medium</button>
+      <button type="button" data-level="hard" aria-pressed="false">Hard</button>
+    </div>
+    <button type="button" class="restart" id="restart">New game</button>
+  </section>
+
+  <dl class="stats" aria-label="Score">
+    <div class="stat"><dt>Moves</dt><dd id="moves">0</dd></div>
+    <div class="stat"><dt>Time</dt><dd id="time">0:00</dd></div>
+    <div class="stat"><dt>Best</dt><dd id="best">&ndash;</dd></div>
+  </dl>
+
+  <main>
+    <div class="board" id="board" aria-label="Card board"></div>
+  </main>
+
+  <div class="result" id="result" role="status" aria-live="polite" hidden>
+    <div>
+      <h2 id="result-title">Tapos na!</h2>
+      <p id="result-text"></p>
+    </div>
+    <button type="button" class="restart" id="again">Play again</button>
+  </div>
+
+  <section class="info" aria-label="How to play">
+    <div>
+      <h2>How to play</h2>
+      <ol>
+        <li>Pick a difficulty. Easy has 6 pairs, Medium has 8, Hard has 12.</li>
+        <li>Click or tap a card to flip it, then flip a second card.</li>
+        <li>If the two cards match, they stay face up. If not, they flip back, so remember where they are.</li>
+        <li>Match every pair using as few moves as you can. The clock starts on your first flip.</li>
+      </ol>
+    </div>
+    <div>
+      <h2>Features</h2>
+      <ul>
+        <li>Three difficulty levels</li>
+        <li>Move counter and timer</li>
+        <li>Best score saved per level in your browser</li>
+        <li>Light and dark mode that follows your device</li>
+        <li>Works on phones, tablets and desktops</li>
+      </ul>
+    </div>
+  </section>
+
+  <footer>Built with plain HTML, CSS and JavaScript as a static website. No server or database needed.</footer>
+</div>
+
+<script>
+(function () {
+  var ITEMS = [
+    { e: "🥭", n: "Mangga" }, { e: "🍌", n: "Saging" }, { e: "🥥", n: "Niyog" },
+    { e: "🍍", n: "Pinya" }, { e: "🌶️", n: "Sili" }, { e: "🍚", n: "Kanin" },
+    { e: "🍤", n: "Hipon" }, { e: "🐃", n: "Kalabaw" }, { e: "🛺", n: "Traysikel" },
+    { e: "🏝️", n: "Isla" }, { e: "🐟", n: "Isda" }, { e: "🌺", n: "Gumamela" }
+  ];
+  var LEVELS = { easy: { pairs: 6, cols: 4 }, medium: { pairs: 8, cols: 4 }, hard: { pairs: 12, cols: 6 } };
+
+  var boardEl = document.getElementById("board");
+  var movesEl = document.getElementById("moves");
+  var timeEl = document.getElementById("time");
+  var bestEl = document.getElementById("best");
+  var resultEl = document.getElementById("result");
+  var resultText = document.getElementById("result-text");
+  var levelBtns = Array.prototype.slice.call(document.querySelectorAll("[data-level]"));
+
+  var level = "easy", cards = [], first = null, lock = false, moves = 0, matched = 0, seconds = 0, timer = null;
+
+  function store(key, val) {
+    try { if (val === undefined) { return JSON.parse(localStorage.getItem(key)); } localStorage.setItem(key, JSON.stringify(val)); } catch (e) { return null; }
+  }
+  function fmt(s) { return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2); }
+  function shuffle(a) {
+    for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; }
+    return a;
+  }
+  function stopTimer() { if (timer) { clearInterval(timer); timer = null; } }
+  function startTimer() {
+    if (timer) return;
+    timer = setInterval(function () { seconds++; timeEl.textContent = fmt(seconds); }, 1000);
+  }
+  function showBest() {
+    var b = store("pares-best-" + level);
+    bestEl.innerHTML = b ? b.moves + " <small>moves &middot; " + fmt(b.time) + "</small>" : "&ndash;";
+  }
+
+  function newGame() {
+    stopTimer();
+    var cfg = LEVELS[level];
+    first = null; lock = false; moves = 0; matched = 0; seconds = 0;
+    movesEl.textContent = "0"; timeEl.textContent = "0:00";
+    resultEl.hidden = true;
+    showBest();
+    var picks = shuffle(ITEMS.slice()).slice(0, cfg.pairs);
+    var deck = shuffle(picks.concat(picks));
+    boardEl.style.setProperty("--cols", cfg.cols);
+    boardEl.className = "board " + level;
+    boardEl.innerHTML = "";
+    cards = deck.map(function (item, i) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "card";
+      b.dataset.key = item.n;
+      b.setAttribute("aria-label", "Hidden card " + (i + 1));
+      b.innerHTML = '<span class="inner"><span class="face back"></span>' +
+        '<span class="face front"><span class="emoji" aria-hidden="true">' + item.e + '</span><span class="word">' + item.n + '</span></span></span>';
+      b.addEventListener("click", function () { flip(b, i); });
+      boardEl.appendChild(b);
+      return b;
+    });
+  }
+
+  function reveal(el, on) {
+    el.classList.toggle("flipped", on);
+    var idx = cards.indexOf(el) + 1;
+    el.setAttribute("aria-label", on ? el.dataset.key : "Hidden card " + idx);
+  }
+
+  function flip(el) {
+    if (lock || el === first || el.classList.contains("matched") || el.classList.contains("flipped")) return;
+    startTimer();
+    reveal(el, true);
+    if (!first) { first = el; return; }
+    moves++;
+    movesEl.textContent = moves;
+    var a = first, b = el;
+    first = null;
+    if (a.dataset.key === b.dataset.key) {
+      a.classList.add("matched"); b.classList.add("matched");
+      a.setAttribute("aria-label", a.dataset.key + ", matched"); b.setAttribute("aria-label", b.dataset.key + ", matched");
+      matched++;
+      if (matched === LEVELS[level].pairs) win();
+    } else {
+      lock = true;
+      a.classList.add("miss"); b.classList.add("miss");
+      setTimeout(function () {
+        a.classList.remove("miss"); b.classList.remove("miss");
+        reveal(a, false); reveal(b, false);
+        lock = false;
+      }, 850);
+    }
+  }
+
+  function win() {
+    stopTimer();
+    var prev = store("pares-best-" + level);
+    var isBest = !prev || moves < prev.moves || (moves === prev.moves && seconds < prev.time);
+    if (isBest) store("pares-best-" + level, { moves: moves, time: seconds });
+    showBest();
+    resultText.textContent = "You matched all " + LEVELS[level].pairs + " pairs in " + moves + " moves and " + fmt(seconds) + "." + (isBest ? " That is your best score on this level." : "");
+    resultEl.hidden = false;
+  }
+
+  levelBtns.forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      level = btn.dataset.level;
+      levelBtns.forEach(function (x) { x.setAttribute("aria-pressed", String(x === btn)); });
+      newGame();
+    });
+  });
+  document.getElementById("restart").addEventListener("click", newGame);
+  document.getElementById("again").addEventListener("click", newGame);
+
+  newGame();
+})();
+</script>
+</body>
+</html>
